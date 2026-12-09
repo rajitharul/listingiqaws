@@ -41,8 +41,12 @@ _DONE = object()
 def _get_client():
     global _client
     if _client is None:
-        _client = boto3.client("bedrock-agentcore", config=Config(
-            read_timeout=600, retries={"total_max_attempts": 1}))
+        # The region is the ARN's 4th field. boto3 ignores AWS_REGION outside
+        # AWS's own compute, so relying on the environment left it unset.
+        _client = boto3.client(
+            "bedrock-agentcore",
+            region_name=AGENTCORE_RUNTIME_ARN.split(":")[3],
+            config=Config(read_timeout=600, retries={"total_max_attempts": 1}))
     return _client
 
 
