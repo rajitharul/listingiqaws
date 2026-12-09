@@ -1,0 +1,28 @@
+# AWS CodeBuild: build the AgentCore Runtime image (backend/Dockerfile.agentcore)
+# and push it to ECR. Runs on an ARM CodeBuild environment, because AgentCore
+# requires linux/arm64. See docs/AGENTCORE.md.
+#
+# Pushes two tags: the commit (e.g. 361dbd8), to point the Runtime at an exact
+# build, and `latest`.
+version: 0.2
+
+env:
+  variables:
+    IMAGE_REPO_NAME: listingiq-agentcore
+
+phases:
+  pre_build:
+    commands:
+      - ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+      - REGISTRY=$ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+      - REPO_URI=$REGISTRY/$IMAGE_REPO_NAME
+      - TAG=$(echo "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c1-7)
+      - aws ecr get-login-password | docker login --username AWS --password-stdin $REGISTRY
+  build:
+    commands:
+      - docker build -f backend/Dockerfile.agentcore -t $REPO_URI:$TAG -t $REPO_URI:latest backend
+  post_build:
+    commands:
+      - docker push $REPO_URI:$TAG
+      - docker push $REPO_URI:latest
+      - echo "Image pushed — $REPO_URI:$TAG"
