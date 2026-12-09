@@ -1,0 +1,72 @@
+# Dokploy: create a "Compose" app pointing at this repo, put the secrets in its
+# Environment tab, and attach a domain to the `frontend` service on port 3000.
+# Backend and scout are only reachable inside the compose network.
+#
+# With AgentCore (docs/AGENTCORE.md): set AGENTCORE_RUNTIME_ARN and the agent
+# work runs in AWS. The Runtime then needs two more Dokploy domains, because it
+# calls back here: the scout service (whole service, X-Scout-Key protected) and
+# the backend's /internal path only (X-Cache-Key protected). Leave
+# AGENTCORE_RUNTIME_ARN empty to run everything on this server, as before.
+services:
+  scout:
+    build: ./scout_service
+    restart: unless-stopped
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      SERPER_API_KEY: ${SERPER_API_KEY}
+      SCOUT_SERVICE_KEY: ${SCOUT_SERVICE_KEY}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8200/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      scout:
+        condition: service_healthy
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o}
+      # Pinned: auth must never be switchable off in a deployed environment.
+      AUTH_ENABLED: "true"
+      # Served through a Cloudflare tunnel: rate-limit sign-ins per real visitor.
+      CLIENT_IP_HEADER: cf-connecting-ip
+      COMPETITOR_PROVIDER: ${COMPETITOR_PROVIDER:-web}
+      FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:-}
+      RAINFOREST_API_KEY: ${RAINFOREST_API_KEY:-}
+      SCOUT_SERVICE_URL: http://scout:8200
+      SCOUT_SERVICE_KEY: ${SCOUT_SERVICE_KEY}
+      SCOUT_COUNTRY: ${SCOUT_COUNTRY:-us}
+      # AgentCore Runtime. Empty = run the graph in this container.
+      AGENTCORE_RUNTIME_ARN: ${AGENTCORE_RUNTIME_ARN:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      # IAM user allowed only bedrock-agentcore:InvokeAgentRuntime on that ARN.
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      # Shared with the Runtime; enables /internal/cache. Empty disables it.
+      CACHE_API_KEY: ${CACHE_API_KEY:-}
+      AUTH_DB_PATH: /app/var/auth.db
+      SQLITE_CHECKPOINT_PATH: /app/var/checkpoints.db
+      SCORING_HISTORY_DB_PATH: /app/var/scoring_history.db
+    volumes:
+      - backend-data:/app/var
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      BACKEND_URL: http://backend:8000
+
+volumes:
+  backend-data:

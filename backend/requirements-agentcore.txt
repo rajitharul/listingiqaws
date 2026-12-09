@@ -1,0 +1,14 @@
+# The AgentCore Runtime image (Dockerfile.agentcore). The agent code needs
+# everything in requirements.txt except the web server, whose pins conflict
+# with bedrock-agentcore's own starlette/uvicorn requirements.
+openai==2.30.0
+pydantic>=2.10.4
+python-dotenv==1.0.1
+httpx>=0.28.1
+langgraph>=0.2.60
+langchain-openai>=0.3.0
+langchain-core>=0.3.25
+langsmith>=0.7.23
+aiosqlite>=0.20.0
+beautifulsoup4>=4.12.0
+bedrock-agentcore>=1.30.0

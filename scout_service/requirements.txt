@@ -1,0 +1,11 @@
+# Pinned: unbounded ranges pulled fastapi 0.165.1, which crashes on every
+# request: opentelemetry-api 1.46 changed get_logger(), which FastAPI's
+# telemetry calls, so /health returned 500. Pin the transitive dep too.
+fastapi==0.142.2
+starlette==1.7.0
+uvicorn==0.54.0
+httpx==0.28.1
+openai==3.24.0
+pydantic==2.13.5
+python-dotenv==1.2.4
+opentelemetry-api==1.45.0
