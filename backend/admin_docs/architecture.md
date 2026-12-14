@@ -174,6 +174,8 @@ the first.
   Traefik on `localhost:80`. TLS ends at Cloudflare; the Dokploy domain has
   HTTPS off.
 - Deploys are manual: push to `main`, then press **Deploy** in Dokploy.
+- Optionally the agent work runs in AWS AgentCore Runtime instead of the backend
+  (`AGENTCORE_RUNTIME_ARN`); see *AgentCore in ListingIQ*.
 - Health checks: each service exposes `/health`. Compose starts the backend only
   once the scout service is healthy, and the frontend once the backend is.
 - Runs as a **single instance**. Rate limits and SQLite are per process, so

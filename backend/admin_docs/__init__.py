@@ -17,6 +17,7 @@ PAGES: dict[str, tuple[str, str]] = {
     "architecture": ("System architecture", "Services, request flow, data stores and deployment."),
     "business": ("Business use case", "Who it is for, the problem, and what the product promises."),
     "langgraph": ("LangGraph in ListingIQ", "The concepts that matter and how this system uses them."),
+    "agentcore": ("AgentCore in ListingIQ", "AWS AgentCore Runtime, Memory and Observability: concepts and how they are used here."),
     "dev-notes": ("Developer notes", "Conventions, gotchas, testing and known gaps."),
     "tuning": ("Agent tuning", "Reviewing agent outputs, feedback, golden cases and what comes next."),
 }

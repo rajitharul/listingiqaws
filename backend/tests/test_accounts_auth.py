@@ -138,7 +138,7 @@ async def main():
         # ── Admin documentation ──────────────────────────────────
         r = await c.get("/api/admin/docs")
         slugs = [d["slug"] for d in r.json()] if r.status_code == 200 else []
-        check("admin lists the docs", r.status_code == 200 and len(slugs) == 5, slugs)
+        check("admin lists the docs", r.status_code == 200 and len(slugs) == 6, slugs)
         ok = all([(await c.get(f"/api/admin/docs/{s}")).json().get("markdown") for s in slugs])
         check("every listed doc loads with content", ok)
         r = await c.get("/api/admin/docs/..%2Fmain")

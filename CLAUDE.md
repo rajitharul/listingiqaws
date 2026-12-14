@@ -501,7 +501,7 @@ Pages:
 | `/app` | the analyser (requires any account) |
 | `/app/scout` | Competitor Scout on its own: searches, pool, reranked picks (any account) |
 | `/admin` | account management (requires `role: admin`) |
-| `/admin/docs` | internal documentation: architecture, business case, LangGraph, dev notes, agent tuning (requires `role: admin`) |
+| `/admin/docs` | internal documentation: architecture, business case, LangGraph, AgentCore, dev notes, agent tuning (requires `role: admin`) |
 | `/review` | agent review: queue, captured runs, per-step input/output and feedback (requires `role: reviewer` or `admin`) |
 
 The admin panel creates accounts, edits all three limits inline, promotes/demotes, disables/enables, sets passwords, and shows each account's tokens used today against its budget.
