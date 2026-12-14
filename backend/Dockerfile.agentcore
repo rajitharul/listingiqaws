@@ -6,4 +6,5 @@ COPY requirements-agentcore.txt .
 RUN pip install --no-cache-dir -r requirements-agentcore.txt
 COPY . .
 EXPOSE 8080
-CMD ["python", "agentcore_app.py"]
+# Started under opentelemetry-instrument, so traces reach AgentCore Observability.
+CMD ["opentelemetry-instrument", "python", "agentcore_app.py"]

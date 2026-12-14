@@ -25,6 +25,7 @@ import time
 from dataclasses import asdict
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
+from opentelemetry import trace
 
 from agents.llm_client import LLMCallError, RunUsage, start_usage_tracking
 from agents.orchestrator import get_compiled_graph
@@ -37,6 +38,9 @@ logging.basicConfig(level=logging.INFO,
 log = logging.getLogger("listingiq.agentcore")
 
 app = BedrockAgentCoreApp()
+# One span per pipeline stage, for AgentCore Observability. A no-op unless the
+# process runs under opentelemetry-instrument (Dockerfile.agentcore).
+tracer = trace.get_tracer("listingiq.pipeline")
 
 
 @app.entrypoint
@@ -74,16 +78,22 @@ async def _pipeline(payload: dict, ledger: RunUsage):
         "session_id": session_id,
     }
     config = {"configurable": {"thread_id": session_id + "_stream"}}
-    t0, tokens0 = time.perf_counter(), 0
+    t0, tokens0 = time.time_ns(), 0
     async for event in get_compiled_graph().astream(
         initial_state, config=config, stream_mode="updates"
     ):
         for node, output in event.items():
-            now = time.perf_counter()
+            now = time.time_ns()
             if node != "__start__":
+                tokens = ledger.total_tokens - tokens0
+                # The graph is sequential, so a stage spans exactly from the end
+                # of the previous one to its own update.
+                tracer.start_span(f"stage {node}", start_time=t0, attributes={
+                    "listingiq.stage": node, "listingiq.tokens": tokens,
+                    "session.id": session_id,
+                }).end(end_time=now)
                 yield {"type": "node", "node": node, "output": dump_state(output),
-                       "duration_ms": round((now - t0) * 1000, 1),
-                       "tokens": ledger.total_tokens - tokens0}
+                       "duration_ms": round((now - t0) / 1e6, 1), "tokens": tokens}
             t0, tokens0 = now, ledger.total_tokens
 
 
