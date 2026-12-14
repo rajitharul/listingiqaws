@@ -260,6 +260,43 @@ async def main():
                                            on_abandoned_usage=on_usage):
             pass
         check("a run read to the end is not billed twice by this path", billed == [], billed)
+
+        print("\na stream cut off mid-run")
+        async def cut_events(payload):
+            yield {"type": "node", "node": "input_parser", "output": {},
+                   "duration_ms": 1, "tokens": 0}
+        agentcore_relay._start = lambda p, sid: queue_from(cut_events, p, sid)
+        try:
+            async for _ in agentcore_relay.run({"action": "pipeline"}, "s"):
+                pass
+            cut = None
+        except RuntimeError as e:
+            cut = str(e)
+        check("is an error, not a partial result", cut is not None and "ended before" in cut, cut)
+        agentcore_relay._start = fake_start
+
+        print("\nreading the Runtime's stream")
+        class Raw:      # arrives in pieces that split events mid-line
+            def __init__(self, parts): self.parts = list(parts)
+            def read1(self, n): return self.parts.pop(0) if self.parts else b""
+        class Body:
+            def __init__(self, parts): self._raw_stream = Raw(parts)
+        got = list(agentcore_relay._lines(Body([b'data: {"a"', b': 1}\n\ndata: {"b": 2}\n', b"\n", b"data: tail"])))
+        check("lines rejoin across pieces; the last one without a newline is kept",
+              got == [b'data: {"a": 1}', b"", b'data: {"b": 2}', b"", b"data: tail"], got)
+
+        print("\nthe Runtime reports busy while a run is in progress")
+        install_fake()
+        seen = []
+        async def watch(payload):
+            async for event in agentcore_app.invoke(payload):
+                seen.append(agentcore_app.app.get_current_ping_status().value)
+                yield event
+        agentcore_relay._start = lambda p, sid: queue_from(watch, p, sid)
+        async for _ in agentcore_relay.run({"action": "pipeline", **LISTING}, "s"):
+            pass
+        check("busy during the nodes", seen[0] == "HealthyBusy", seen[:2])
+        check("healthy again once it ends", agentcore_app.app.get_current_ping_status().value == "Healthy")
         agentcore_relay._start = fake_start
 
         print("\ncache API")

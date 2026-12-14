@@ -43,6 +43,9 @@ app = BedrockAgentCoreApp()
 async def invoke(payload: dict):
     ledger = start_usage_tracking()
     error = None
+    # While a run is in progress /ping must say HealthyBusy, or AgentCore treats
+    # the session as idle and stops it mid-stream after the idle timeout.
+    task_id = app.add_async_task(payload.get("action") or "pipeline")
     try:
         if payload.get("action") == "extract":
             existing = payload.get("listing")
@@ -56,6 +59,8 @@ async def invoke(payload: dict):
     except Exception as e:                                   # noqa: BLE001
         log.error("Run failed: %s", e, exc_info=True)
         error = e
+    finally:
+        app.complete_async_task(task_id)
 
     yield {"type": "usage", "calls": [asdict(c) for c in ledger.calls]}
     if error is not None:

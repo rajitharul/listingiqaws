@@ -50,6 +50,22 @@ def _get_client():
     return _client
 
 
+def _lines(body):
+    """
+    The stream's lines, each as soon as it has fully arrived.
+
+    Not `StreamingBody.iter_lines()`: it reads 1024 bytes at a time and blocks
+    until it has all of them, so the end of each event waited for the next one
+    to arrive, and every stage reached the browser one stage late.
+    """
+    raw, pending = body._raw_stream, b""
+    while chunk := raw.read1(65536):        # whatever has arrived, without waiting for more
+        *lines, pending = (pending + chunk).split(b"\n")
+        yield from lines
+    if pending:
+        yield pending
+
+
 def _start(payload: dict, session_id: str) -> asyncio.Queue:
     """Invoke the Runtime on a worker thread. Its events arrive on the queue, then _DONE."""
     loop = asyncio.get_running_loop()
@@ -63,7 +79,7 @@ def _start(payload: dict, session_id: str) -> asyncio.Queue:
                 runtimeSessionId=f"{session_id}-{uuid.uuid4().hex}",
                 payload=json.dumps(payload).encode(),
             )
-            for line in response["response"].iter_lines():
+            for line in _lines(response["response"]):
                 if line.startswith(b"data: "):
                     loop.call_soon_threadsafe(queue.put_nowait, json.loads(line[6:]))
         except Exception as e:                               # noqa: BLE001
@@ -114,6 +130,11 @@ async def run(payload: dict, session_id: str,
                 raise RuntimeError(f"AgentCore Runtime: {item['error']}")
             else:
                 yield item
+        if usage_seen is None:
+            # Every run sends usage before it ends, even a failed one. Without it
+            # the stream was cut off: the session was stopped, not the run finished.
+            raise RuntimeError("AgentCore Runtime stream ended before the run finished; "
+                               "see the runtime's CloudWatch logs")
     except (asyncio.CancelledError, GeneratorExit):
         # The caller left before the end, so it will never settle this run.
         if on_abandoned_usage is not None:
