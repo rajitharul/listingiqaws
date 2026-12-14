@@ -129,7 +129,7 @@ listingiq/
 │   │   ├── recommendation_engine.py  # Agent 7: quick wins + strategic moves
 │   │   ├── rewrite_generator.py      # Agent 8: 3 rewrite variants
 │   │   ├── rewrite_verifier.py       # Re-scores the variants; no self-reported scores
-│   │   └── feedback_memory.py        # Brand memory + feedback store (not yet wired in)
+│   │   └── feedback_memory.py        # Brand memory (AgentCore Memory or in-process), read by recommendations + rewrites
 │   ├── data/
 │   │   ├── auth.db                   # Accounts, sessions, keys, usage, caches
 │   │   ├── scoring_history.db        # Score history per brand
@@ -603,6 +603,7 @@ python tests/test_competitor_stats.py   # counting, brand dedupe, structural ari
 python tests/test_rewrite_verifier.py   # measured rewrite scores
 python tests/test_tuning_review.py      # run capture, step input rebuild, review routes, purge
 python tests/test_agentcore.py          # AgentCore Runtime relay: round trip, billing, capture, cache API
+python tests/test_brand_memory.py       # brand memory: per-account actors, AgentCore Memory calls, agents follow it
 ```
 
 The scout service has its own offline suite: `cd scout_service && venv/bin/python tests/test_scout.py`.

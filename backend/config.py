@@ -125,6 +125,9 @@ AGENTCORE_RUNTIME_ARN = os.getenv("AGENTCORE_RUNTIME_ARN", "")
 CACHE_API_URL = os.getenv("CACHE_API_URL", "")
 # Shared secret for those routes, set on both sides. Empty disables the routes.
 CACHE_API_KEY = os.getenv("CACHE_API_KEY", "")
+# AgentCore Memory for brand guidelines and feedback (agents/feedback_memory.py).
+# Set on both the backend and the Runtime. Empty keeps memory in-process.
+AGENTCORE_MEMORY_ARN = os.getenv("AGENTCORE_MEMORY_ARN", "")
 
 # LangGraph SQLite checkpoint persistence
 SQLITE_CHECKPOINT_PATH = os.getenv(

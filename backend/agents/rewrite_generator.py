@@ -18,6 +18,7 @@ from models.schemas import (
     RewriteResult,
 )
 from models.llm_responses import RewriteResultOut, clamp
+from agents.feedback_memory import guidance_for
 from agents.llm_client import structured_completion
 from providers import platforms
 
@@ -29,6 +30,7 @@ async def generate_rewrites(
     recommendations: RecommendationResult,
     competitor_analysis: CompetitorAnalysis,
     scores: ListingScore,
+    guidance: str = "",
 ) -> RewriteResult:
     """Generate 3 complete listing rewrite variants."""
 
@@ -56,6 +58,8 @@ async def generate_rewrites(
     # Trust signals
     trust_list = [ts.get("signal", "") for ts in competitor_analysis.trust_signals if ts.get("frequency", 0) >= 4][:10]
 
+    memory_block = f"\n{guidance}\nEvery variant must follow them.\n" if guidance else ""
+
     prompt = f"""You are an elite ecommerce copywriter who optimizes product listings for conversion. Generate 3 complete rewrite variants of this product listing.
 
 CURRENT LISTING (Score: {scores.overall_score}/10):
@@ -78,8 +82,7 @@ PLATFORM: {profile.label}
   Titles here run roughly {profile.title_char_target[0]}-{profile.title_char_target[1]} characters.
   {"Bullet points are a first-class field; write " + str(profile.typical_bullets) + " of them." if profile.bullets_expected else "This platform has no bullet field — selling copy is prose. Bullets are supplied for reference only."}
   {profile.note}
-
-Generate exactly 3 variants:
+{memory_block}Generate exactly 3 variants:
 
 1. KEYWORD-OPTIMIZED: Front-load high-volume search keywords. Maximize search visibility. Structure the title the way this platform's search rewards (brand + key feature + product type + size/count). Every bullet should contain a search term.
 
@@ -157,7 +160,8 @@ async def rewrite_generator_node(state: dict) -> dict:
     if isinstance(scores, dict):
         scores = ListingScore(**scores)
 
-    result = await generate_rewrites(parsed, recommendations, competitor_analysis, scores)
+    guidance = await guidance_for(state)
+    result = await generate_rewrites(parsed, recommendations, competitor_analysis, scores, guidance)
     log.info(
         "⚙ rewrite_generator_node EXIT  %.1fs  variants=%d  best_score=%.1f (original=%.1f)",
         time.perf_counter() - t0,

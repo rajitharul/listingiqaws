@@ -17,6 +17,7 @@ from models.schemas import (
     RecommendationResult,
 )
 from models.llm_responses import RecommendationResultOut, clamp
+from agents.feedback_memory import guidance_for
 from agents.llm_client import structured_completion
 
 log = logging.getLogger("listingiq.agent.recommendation_engine")
@@ -27,6 +28,7 @@ async def generate_recommendations(
     competitor_analysis: CompetitorAnalysis,
     parsed_listing: ParsedListing,
     rubric: ScoringRubric,
+    guidance: str = "",
 ) -> RecommendationResult:
     """Generate prioritized recommendations with specific actionable copy."""
 
@@ -60,6 +62,8 @@ async def generate_recommendations(
     # Current listing
     bullets_text = "\n".join(f"  - {b}" for b in parsed_listing.original_bullets) if parsed_listing.original_bullets else "  (no bullets)"
 
+    memory_block = f"\n{guidance}\nNever recommend anything these rule out.\n" if guidance else ""
+
     prompt = f"""You are an ecommerce listing optimization expert. Generate specific, actionable recommendations to improve this product listing.
 
 CURRENT LISTING:
@@ -78,8 +82,7 @@ COMPETITIVE INTELLIGENCE:
   High-frequency keywords you're missing: {'; '.join(kw_missing[:8]) or 'None major'}
   Common claims you're missing: {'; '.join(claims_missing[:8]) or 'None major'}
   Differentiation insights: {'; '.join(competitor_analysis.differentiation_insights[:5])}
-
-TASK: Generate specific recommendations. Each recommendation must include:
+{memory_block}TASK: Generate specific recommendations. Each recommendation must include:
 1. The exact dimension being targeted
 2. Current score and projected score after implementing
 3. Impact level (high/medium/low)
@@ -174,7 +177,8 @@ async def recommendation_engine_node(state: dict) -> dict:
     if isinstance(rubric, dict):
         rubric = ScoringRubric(**rubric)
 
-    result = await generate_recommendations(scores, competitor_analysis, parsed, rubric)
+    guidance = await guidance_for(state)
+    result = await generate_recommendations(scores, competitor_analysis, parsed, rubric, guidance)
     log.info(
         "⚙ recommendation_engine_node EXIT  %.1fs  total=%d  quick_wins=%d  strategic=%d",
         time.perf_counter() - t0,

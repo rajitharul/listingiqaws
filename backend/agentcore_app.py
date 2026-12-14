@@ -76,6 +76,7 @@ async def _pipeline(payload: dict, ledger: RunUsage):
     initial_state = {
         "listing_input": ListingInput(**payload["listing_input"]),
         "session_id": session_id,
+        "account_id": payload.get("account_id", ""),
     }
     config = {"configurable": {"thread_id": session_id + "_stream"}}
     t0, tokens0 = time.time_ns(), 0

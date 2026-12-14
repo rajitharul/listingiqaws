@@ -392,6 +392,7 @@ async def _stream_pipeline(request: FullPipelineRequest, caller: Caller):
     initial_state = {
         "listing_input": request.listing_input,
         "session_id": request.session_id,
+        "account_id": caller.account_id,
     }
     config = {"configurable": {"thread_id": request.session_id + "_stream"}}
 
@@ -504,6 +505,7 @@ async def _graph_updates(request: FullPipelineRequest, caller: Caller,
             yield event
         return
     payload = {"action": "pipeline", "session_id": request.session_id,
+               "account_id": caller.account_id,
                "listing_input": request.listing_input.model_dump(mode="json")}
 
     async def bill_abandoned(calls):
@@ -800,21 +802,21 @@ async def list_rubrics(caller: Caller = CallerDep):
 async def submit_feedback(entry: FeedbackEntry, caller: Caller = CallerDep):
     """Record human feedback into the memory system."""
     check_rate_only(caller)
-    return record_feedback(entry)
+    return await record_feedback(caller.account_id, entry)
 
 
 @app.get("/api/memory/{brand_name}", response_model=list[MemoryEntry])
 async def get_memory(brand_name: str, caller: Caller = CallerDep):
     """Retrieve cached guidelines and preferences for a brand."""
     check_rate_only(caller)
-    return get_memory_context(brand_name)
+    return await get_memory_context(caller.account_id, brand_name)
 
 
 @app.post("/api/memory/guideline")
 async def add_brand_guideline(brand_name: str, guideline: str, caller: Caller = CallerDep):
     """Add a brand guideline to memory."""
     check_rate_only(caller)
-    return add_guideline(brand_name, guideline)
+    return await add_guideline(caller.account_id, brand_name, guideline)
 
 
 @app.get("/api/feedback/log")

@@ -32,6 +32,7 @@ class ListingIQState(TypedDict, total=False):
     # ── Inputs (set before graph invocation) ──────────────────────
     listing_input: ListingInput
     session_id: str
+    account_id: str                      # whose brand memory the writing agents read
 
     # ── Agent 1: Input Parser → ──────────────────────────────────
     parsed_listing: ParsedListing

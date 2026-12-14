@@ -48,6 +48,8 @@ services:
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       # Shared with the Runtime; enables /internal/cache. Empty disables it.
       CACHE_API_KEY: ${CACHE_API_KEY:-}
+      # AgentCore Memory for brand guidelines; same value on the Runtime.
+      AGENTCORE_MEMORY_ARN: ${AGENTCORE_MEMORY_ARN:-}
       AUTH_DB_PATH: /app/var/auth.db
       SQLITE_CHECKPOINT_PATH: /app/var/checkpoints.db
       SCORING_HISTORY_DB_PATH: /app/var/scoring_history.db
